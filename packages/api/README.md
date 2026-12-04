@@ -77,6 +77,7 @@ interface ApiResult<T> {
 | `listMoments(slug, params?)`              | `GET /events/{slug}/moments`                         |
 | `listTickets(slug, options?)`             | `GET /events/{slug}/tickets`                         |
 | `listAddons(slug, options?)`              | `GET /events/{slug}/addons`                          |
+| `listPaymentProviders(slug, options?)`    | `GET /events/{slug}/payment-providers`               |
 | `listSales(slug, options?)`               | `GET /events/{slug}/sales`                           |
 | `verifySalePassword(slug, saleId, body)`  | `POST /events/{slug}/sales/{saleId}/verify-password` |
 | `joinSaleWaitlist(slug, saleId, body)`    | `POST /events/{slug}/sales/{saleId}/waitlist`        |
@@ -116,6 +117,54 @@ A `deviceId` option, or an `X-Device-ID` you set in `headers`, always wins over 
 automatic value. Use `'per-reservation'` on a server, where one client serves many
 attendees. Automatic IDs need Web Crypto (`crypto.randomUUID`), available in browsers
 and Node.js 20+.
+
+### Filtering tickets
+
+`listTickets` takes optional filters. They combine, and each one narrows the list:
+
+```ts
+const { data: tickets } = await client.listTickets('my-event', {
+  dateFrom: '2026-12-20', // ticket dates are compared as UTC days, inclusive
+  dateTo: '2026-12-20',
+  maxPrice: 2_000_000, // smallest currency unit; 0 for free tickets
+  status: ['AVAILABLE', 'COMING_SOON'],
+  isGroup: false,
+})
+```
+
+| Option                         | Keeps tickets that                                               |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `dateFrom`, `dateTo`           | have a `date` in the range. Tickets without a `date` are dropped |
+| `minPrice`, `maxPrice`         | have a `price` in the range                                      |
+| `status`                       | have one of the statuses                                         |
+| `isGroup`, `isCombo`, `isRsvp` | match the flag                                                   |
+
+An invalid value, such as `dateFrom` after `dateTo`, throws an `ApiError` with status 400. RSVP tickets are only listed when the event has no other tickets.
+
+### Payment providers
+
+`listPaymentProviders` returns the providers an attendee can pay with: `PAYSTACK`, `NOMBA`
+or `WEMA_ALAT` (ALATPay). Pick one with `paymentProvider` on the reservation. Fees differ
+by provider, so the reservation is priced for it:
+
+```ts
+const { data: providers } = await client.listPaymentProviders('my-event')
+const alatPay = providers.items.find((item) => item.provider === 'WEMA_ALAT')
+
+const { data: reservation } = await client.createReservation('my-event', {
+  items: [{ sku: ticket.id, quantity: 1 }],
+  paymentProvider: alatPay?.provider,
+})
+// reservation.paymentProvider is the provider the order will use
+```
+
+Without `paymentProvider`, the provider marked `isDefault` is used. To switch providers,
+call `createReservation` again with the same `deviceId`. A provider the event does not
+offer throws a 400. Large carts (above NGN 5,000,000, GHS 34,000 or ZAR 57,000) that pick
+Paystack are charged through Nomba, so always read `reservation.paymentProvider`.
+
+`createOrder` also accepts `paymentProvider`. It is a check, not a switch: if it does not
+match the reservation's provider, the call throws a 400.
 
 ### Sales
 

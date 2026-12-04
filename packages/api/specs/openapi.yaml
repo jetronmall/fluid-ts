@@ -384,6 +384,9 @@ paths:
         `sales`, and its `status` is `SALE_NOT_STARTED` before the sale opens and
         `SALE_ENDED` after the last one closes. Pass `saleId` to report statuses
         for one sale, for example on a presale page.
+
+        All filters are optional and combine with AND. A malformed query string,
+        or a filter sent with an empty or invalid value, returns `400`.
       parameters:
         - $ref: '#/components/parameters/EventSlug'
         - name: saleId
@@ -393,6 +396,74 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: dateFrom
+          in: query
+          required: false
+          description: |
+            Only tickets whose `date` is on or after this UTC day. Tickets
+            without a `date` are left out when `dateFrom` or `dateTo` is sent.
+          schema:
+            type: string
+            format: date
+            example: '2026-12-20'
+        - name: dateTo
+          in: query
+          required: false
+          description: |
+            Only tickets whose `date` is on or before this UTC day (inclusive).
+            Send the same day as `dateFrom` for a single day.
+          schema:
+            type: string
+            format: date
+            example: '2026-12-21'
+        - name: minPrice
+          in: query
+          required: false
+          description: Only tickets whose `price` is at least this, in the smallest currency unit.
+          schema:
+            type: integer
+            minimum: 0
+        - name: maxPrice
+          in: query
+          required: false
+          description: |
+            Only tickets whose `price` is at most this, in the smallest currency
+            unit. Send `0` for free tickets.
+          schema:
+            type: integer
+            minimum: 0
+        - name: status
+          in: query
+          required: false
+          description: |
+            Only tickets with one of these statuses. Comma-separated or repeated,
+            for example `status=AVAILABLE,COMING_SOON`.
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/TicketStatus'
+          style: form
+          explode: false
+        - name: isGroup
+          in: query
+          required: false
+          description: Only group tickets (`true`) or only non-group tickets (`false`).
+          schema:
+            type: boolean
+        - name: isCombo
+          in: query
+          required: false
+          description: Only combo tickets (`true`) or only non-combo tickets (`false`).
+          schema:
+            type: boolean
+        - name: isRsvp
+          in: query
+          required: false
+          description: |
+            Only RSVP tickets (`true`) or only paid tickets (`false`). RSVP
+            tickets are listed only when the event has no other tickets.
+          schema:
+            type: boolean
       responses:
         '200':
           description: The event's ticket types
@@ -445,6 +516,42 @@ paths:
                     const: true
                   data:
                     $ref: '#/components/schemas/AddonList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /events/{slug}/payment-providers:
+    get:
+      tags: [Checkout]
+      summary: List an event's payment providers
+      description: |
+        Lists the payment providers an attendee can pay with for this event.
+        Send one as `paymentProvider` when creating a reservation; fees are
+        priced for that provider. When `paymentProvider` is omitted, the
+        provider marked `isDefault` is used. Paystack is used when an event
+        offers both Paystack and ALATPay. Paid carts above a provider limit
+        (NGN 5,000,000, GHS 34,000 or ZAR 57,000) that choose Paystack are
+        charged through Nomba; the reservation's `paymentProvider` shows the
+        provider actually used.
+      parameters:
+        - $ref: '#/components/parameters/EventSlug'
+      responses:
+        '200':
+          description: The event's payment providers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, data]
+                properties:
+                  status:
+                    type: boolean
+                    const: true
+                  data:
+                    $ref: '#/components/schemas/PaymentProviderList'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -1536,6 +1643,33 @@ components:
           items:
             $ref: '#/components/schemas/Addon'
 
+    PaymentProviderCode:
+      type: string
+      enum: [PAYSTACK, NOMBA, WEMA_ALAT]
+      description: '`WEMA_ALAT` is ALATPay.'
+
+    PaymentProvider:
+      type: object
+      required: [provider, name, isDefault]
+      properties:
+        provider:
+          $ref: '#/components/schemas/PaymentProviderCode'
+        name:
+          type: string
+          description: Display name, such as `Paystack` or `ALATPay`.
+        isDefault:
+          type: boolean
+          description: Whether this provider is used when a reservation does not send `paymentProvider`.
+
+    PaymentProviderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentProvider'
+
     SalePhase:
       type: string
       enum: [UPCOMING, ACTIVE, ENDED]
@@ -1731,6 +1865,13 @@ components:
         salePassword:
           type: string
           description: The sale's password, when `requiresPassword` is `true`.
+        paymentProvider:
+          $ref: '#/components/schemas/PaymentProviderCode'
+          description: |
+            The provider to pay with, from `GET /events/{slug}/payment-providers`.
+            Fees are priced for it. Returns `400` if the event does not offer it.
+            To switch providers, send the reservation again with the same
+            `X-Device-ID` and the new provider.
 
     ReservationItemView:
       type: object
@@ -1808,6 +1949,11 @@ components:
           type: string
           format: date-time
           description: Client-facing deadline to drive your checkout countdown.
+        paymentProvider:
+          $ref: '#/components/schemas/PaymentProviderCode'
+          description: |
+            The provider the order will be paid with. It can differ from the
+            requested one above a provider limit. Absent for free reservations.
 
     CreateOrderRequest:
       type: object
@@ -1846,6 +1992,12 @@ components:
             `TICKET_PURCHASED` or `ADDON_PURCHASED` webhook's `data.metadata` on
             payment success, e.g. custom checkout-form fields. Must be a JSON object, not a scalar or
             array.
+        paymentProvider:
+          $ref: '#/components/schemas/PaymentProviderCode'
+          description: |
+            Optional. The provider the payment link should use. It must match the
+            reservation's `paymentProvider`, or the request returns `400`;
+            refresh the reservation to switch. Ignored for free orders.
 
     Order:
       type: object
