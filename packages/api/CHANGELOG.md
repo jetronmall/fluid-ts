@@ -1,5 +1,11 @@
 # @jetronticket/api
 
+## 0.6.0
+
+### Minor Changes
+
+- a5485df: Add `listPaymentProviders` and a `paymentProvider` option on `createReservation` and `createOrder`, with the provider used returned on the reservation. `listTickets` accepts `dateFrom`, `dateTo`, `minPrice`, `maxPrice`, `status`, `isGroup`, `isCombo` and `isRsvp` filters.
+
 ## 0.5.0
 
 ### Minor Changes
