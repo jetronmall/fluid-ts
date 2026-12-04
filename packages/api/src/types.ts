@@ -59,6 +59,9 @@ export type AddonFulfillment = 'SCAN' | 'INSTRUCTIONS'
 
 export type EventArtistPlatform = 'SPOTIFY' | 'DEEZER'
 
+/** `WEMA_ALAT` is ALATPay. */
+export type PaymentProviderCode = 'PAYSTACK' | 'NOMBA' | 'WEMA_ALAT'
+
 // ---------------------------------------------------------------------------
 // Events
 // ---------------------------------------------------------------------------
@@ -393,6 +396,22 @@ export interface PromoCode {
 }
 
 // ---------------------------------------------------------------------------
+// Payment providers
+// ---------------------------------------------------------------------------
+
+export interface PaymentProvider {
+  provider: PaymentProviderCode
+  /** Display name, such as `Paystack` or `ALATPay`. */
+  name: string
+  /** Whether this provider is used when a reservation does not send `paymentProvider`. */
+  isDefault: boolean
+}
+
+export interface PaymentProviderList {
+  items: PaymentProvider[]
+}
+
+// ---------------------------------------------------------------------------
 // Reservations
 // ---------------------------------------------------------------------------
 
@@ -426,6 +445,12 @@ export interface CreateReservationRequest {
   saleId?: string
   /** The sale's password, when the sale's `requiresPassword` is `true`. */
   salePassword?: string
+  /**
+   * The provider to pay with, from `listPaymentProviders`. Fees are priced for it, and the
+   * request fails with 400 if the event does not offer it. To switch providers, send the
+   * reservation again with the same `deviceId`.
+   */
+  paymentProvider?: PaymentProviderCode
 }
 
 export interface ReservationItemView {
@@ -463,6 +488,11 @@ export interface Reservation {
   addons: ReservationAddonView[]
   /** Client-facing deadline to drive your checkout countdown. */
   clientExpiresAt: string
+  /**
+   * The provider the order will be paid with. It can differ from the requested one above a
+   * provider limit. Absent for free reservations.
+   */
+  paymentProvider?: PaymentProviderCode
 }
 
 /** Result of releasing a reservation. */
@@ -493,6 +523,11 @@ export interface CreateOrderRequest {
    * ADDON_PURCHASED webhook.
    */
   metadata?: Record<string, unknown>
+  /**
+   * Must match the reservation's `paymentProvider`, or the request fails with 400. Refresh
+   * the reservation to switch. Ignored for free orders.
+   */
+  paymentProvider?: PaymentProviderCode
 }
 
 export interface Order {

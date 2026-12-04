@@ -17,12 +17,14 @@ import type {
   MomentList,
   Order,
   OrderDetails,
+  PaymentProviderList,
   PromoCode,
   Reservation,
   ReleaseResult,
   SaleList,
   SponsorList,
   Ticket,
+  TicketStatus,
   ValidatePromoCodeRequest,
   VerifySalePasswordRequest,
   VerifySalePasswordResult,
@@ -122,6 +124,25 @@ export interface ListMomentsParams extends ConditionalRequestOptions {
 export interface ListTicketsOptions extends RequestOptions {
   /** Report ticket statuses for this sale only. */
   saleId?: string
+  /**
+   * Only tickets whose `date` is on or after this UTC day (`YYYY-MM-DD`). Tickets without a
+   * `date` are left out when `dateFrom` or `dateTo` is sent.
+   */
+  dateFrom?: string
+  /** Only tickets whose `date` is on or before this UTC day (`YYYY-MM-DD`, inclusive). */
+  dateTo?: string
+  /** Only tickets whose `price` is at least this, in the smallest currency unit. */
+  minPrice?: number
+  /** Only tickets whose `price` is at most this, in the smallest currency unit. `0` for free tickets. */
+  maxPrice?: number
+  /** Only tickets with one of these statuses. */
+  status?: TicketStatus[]
+  /** Only group tickets (`true`) or only non-group tickets (`false`). */
+  isGroup?: boolean
+  /** Only combo tickets (`true`) or only non-combo tickets (`false`). */
+  isCombo?: boolean
+  /** Only RSVP tickets (`true`) or only paid tickets (`false`). */
+  isRsvp?: boolean
 }
 
 export interface ListAddonsOptions extends RequestOptions {
@@ -188,7 +209,7 @@ export interface ApiResult<T> {
   response: Response
 }
 
-type QueryValue = string | number | undefined
+type QueryValue = string | number | boolean | undefined
 type Query = Record<string, QueryValue>
 
 interface RequestConfig {
@@ -242,6 +263,12 @@ export interface JetronFluidClient {
 
   /** `GET /events/{slug}/addons` — list the add-ons an event sells, with their `status`. */
   listAddons(slug: string, options?: ListAddonsOptions): Promise<ApiResult<AddonList>>
+
+  /** `GET /events/{slug}/payment-providers` — list the providers an attendee can pay with. */
+  listPaymentProviders(
+    slug: string,
+    options?: RequestOptions,
+  ): Promise<ApiResult<PaymentProviderList>>
 
   /** `GET /events/{slug}/sales` — list an event's sales, including ended ones. */
   listSales(slug: string, options?: RequestOptions): Promise<ApiResult<SaleList>>
@@ -529,9 +556,30 @@ export function createClient(options: JetronFluidClientOptions): JetronFluidClie
     },
 
     listTickets: (slug, opts = {}) => {
-      const { saleId, ...rest } = opts
+      const {
+        saleId,
+        dateFrom,
+        dateTo,
+        minPrice,
+        maxPrice,
+        status,
+        isGroup,
+        isCombo,
+        isRsvp,
+        ...rest
+      } = opts
       return request<Ticket[]>('GET', `/events/${encode(slug)}/tickets`, {
-        query: { saleId },
+        query: {
+          saleId,
+          dateFrom,
+          dateTo,
+          minPrice,
+          maxPrice,
+          status: status?.length ? status.join(',') : undefined,
+          isGroup,
+          isCombo,
+          isRsvp,
+        },
         ...rest,
       })
     },
@@ -543,6 +591,9 @@ export function createClient(options: JetronFluidClientOptions): JetronFluidClie
         ...rest,
       })
     },
+
+    listPaymentProviders: (slug, opts = {}) =>
+      request<PaymentProviderList>('GET', `/events/${encode(slug)}/payment-providers`, opts),
 
     listSales: (slug, opts = {}) => request<SaleList>('GET', `/events/${encode(slug)}/sales`, opts),
 
