@@ -158,7 +158,8 @@ const { data: reservation } = await client.createReservation('my-event', {
 // reservation.paymentProvider is the provider the order will use
 ```
 
-Without `paymentProvider`, the provider marked `isDefault` is used. To switch providers,
+Without `paymentProvider`, the provider marked `isDefault` is used, including when you
+refresh the reservation, so send it on every `createReservation` call. To switch providers,
 call `createReservation` again with the same `deviceId`. A provider the event does not
 offer throws a 400. Large carts (above NGN 5,000,000, GHS 34,000 or ZAR 57,000) that pick
 Paystack are charged through Nomba, so always read `reservation.paymentProvider`.
