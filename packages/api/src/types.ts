@@ -80,9 +80,11 @@ export interface EventSummary {
   /** Width/height of the poster image. Absent when unknown. */
   posterAspectRatio?: number
   category?: EventCategory | null
-  /** Lowest ticket price (after commission), in the smallest currency unit. 0 when none. */
+  cheapestTicketFaceValue: number
+  formattedCheapestTicketFaceValue: string
+  /** Price including buyer fees for the ticket with the lowest face value. Zero if none. */
   cheapestTicketPrice: number
-  /** Human-readable, country-formatted cheapest price. "Free" when 0. */
+  /** Human-readable, country-formatted cheapest price. "FREE" when 0. */
   formattedCheapestPrice: string
   description: string
   /** Plain-text preview derived from the markdown description. */
@@ -230,11 +232,13 @@ export interface Ticket {
   slug: string
   description?: string
   imageURL?: string
-  /** Price the buyer pays (after commission), in the smallest currency unit. */
+  faceValue: number
+  formattedFaceValue: string
+  /** Unit price including buyer fees, before checkout adjustments, in the smallest currency unit. */
   price: number
   /** Human-readable, country-formatted price ("FREE" when 0). */
   formattedPrice: string
-  /** Platform fees included for this ticket, in the smallest currency unit. */
+  /** Buyer fees already included in price. Zero when the host covers fees. */
   fees: number
   formattedFees: string
   /** Maximum quantity purchasable per order. */
@@ -284,11 +288,13 @@ export interface Addon {
   name: string
   description?: string
   imageURL?: string
-  /** Price the buyer pays (after commission), in the smallest currency unit. */
+  faceValue: number
+  formattedFaceValue: string
+  /** Unit price including buyer fees, before checkout adjustments, in the smallest currency unit. */
   price: number
   /** Human-readable, country-formatted price ("FREE" when 0). */
   formattedPrice: string
-  /** Platform fees included for this add-on, in the smallest currency unit. */
+  /** Buyer fees already included in price. Zero when the host covers fees. */
   fees: number
   formattedFees: string
   /** What the add-on is worth, for example a voucher's face value. */
@@ -456,7 +462,7 @@ export interface CreateReservationRequest {
 export interface ReservationItemView {
   sku: string
   quantity: number
-  /** Per-ticket price (after commission), in the smallest currency unit. */
+  /** Per-ticket face value before fees and discounts, in the smallest currency unit. */
   price: number
   /** Per-ticket platform fee, in the smallest currency unit. */
   fee: number
@@ -478,7 +484,7 @@ export interface Reservation {
   quoteReference: string
   /** Cart total (after commission), in the smallest currency unit. */
   total: number
-  /** Total platform fees included in the total. */
+  /** All buyer fees, including applicable payment surcharges, already included in total. */
   totalFees: number
   /** Discount applied by a promo code, if any. */
   discount?: number

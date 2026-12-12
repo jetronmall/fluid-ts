@@ -1278,6 +1278,8 @@ components:
         - isComingSoon
         - hideLocation
         - createdAt
+        - cheapestTicketFaceValue
+        - formattedCheapestTicketFaceValue
         - cheapestTicketPrice
         - formattedCheapestPrice
       properties:
@@ -1297,12 +1299,19 @@ components:
           oneOf:
             - $ref: '#/components/schemas/EventCategory'
             - type: 'null'
+        cheapestTicketFaceValue:
+          type: integer
+          format: int64
+          description: Lowest non-RSVP ticket face value before buyer fees, in the smallest currency unit. Zero if none.
+        formattedCheapestTicketFaceValue:
+          type: string
+          description: Country-formatted lowest face value ("FREE" when zero).
         cheapestTicketPrice:
           type: integer
-          description: Lowest ticket price (after commission) in the smallest currency unit. 0 when the event has no purchasable tickets.
+          description: Price including buyer fees for the ticket with the lowest face value, in the smallest currency unit. Zero if none.
         formattedCheapestPrice:
           type: string
-          description: Human-readable, country-formatted cheapest price. "Free" when 0.
+          description: Human-readable, country-formatted cheapest price. "FREE" when 0.
         description:
           type: string
         previewDescription:
@@ -1454,6 +1463,8 @@ components:
         - id
         - name
         - slug
+        - faceValue
+        - formattedFaceValue
         - price
         - formattedPrice
         - fees
@@ -1480,15 +1491,22 @@ components:
           type: string
         imageURL:
           type: string
+        faceValue:
+          type: integer
+          format: int64
+          description: Unit price before buyer fees and discounts, in the smallest currency unit.
+        formattedFaceValue:
+          type: string
+          description: Country-formatted face value ("FREE" when zero).
         price:
           type: integer
-          description: Price the buyer pays (after commission), in the smallest currency unit.
+          description: Unit price including buyer fees, before checkout adjustments, in the smallest currency unit.
         formattedPrice:
           type: string
           description: Human-readable, country-formatted price ("FREE" when 0).
         fees:
           type: integer
-          description: Platform fees included for this ticket, in the smallest currency unit.
+          description: Buyer fees already included in price, in the smallest currency unit. Zero when the host covers fees.
         formattedFees:
           type: string
           description: Human-readable, country-formatted fees.
@@ -1566,6 +1584,8 @@ components:
       required:
         - id
         - name
+        - faceValue
+        - formattedFaceValue
         - price
         - formattedPrice
         - fees
@@ -1584,15 +1604,22 @@ components:
           type: string
         imageURL:
           type: string
+        faceValue:
+          type: integer
+          format: int64
+          description: Unit price before buyer fees and discounts, in the smallest currency unit.
+        formattedFaceValue:
+          type: string
+          description: Country-formatted face value ("FREE" when zero).
         price:
           type: integer
-          description: Price the buyer pays (after commission), in the smallest currency unit.
+          description: Unit price including buyer fees, before checkout adjustments, in the smallest currency unit.
         formattedPrice:
           type: string
           description: Human-readable, country-formatted price ("FREE" when 0).
         fees:
           type: integer
-          description: Platform fees included for this add-on, in the smallest currency unit.
+          description: Buyer fees already included in price, in the smallest currency unit. Zero when the host covers fees.
         formattedFees:
           type: string
           description: Human-readable, country-formatted fees.
@@ -1884,7 +1911,7 @@ components:
           type: integer
         price:
           type: integer
-          description: Per-ticket price (after commission), in the smallest currency unit.
+          description: Per-ticket face value before fees and discounts, in the smallest currency unit.
         fee:
           type: integer
           description: Per-ticket platform fee, in the smallest currency unit.
@@ -1900,7 +1927,7 @@ components:
           type: integer
         price:
           type: integer
-          description: Per-unit price, in the smallest currency unit.
+          description: Per-unit face value before fees, in the smallest currency unit.
         fee:
           type: integer
           description: Per-unit platform fee, in the smallest currency unit.
@@ -1930,7 +1957,7 @@ components:
           description: Cart total (after commission) in the smallest currency unit.
         totalFees:
           type: integer
-          description: Total platform fees included in the total.
+          description: All buyer fees, including applicable payment surcharges, already included in total.
         discount:
           type: integer
           description: Discount applied by a promo code, if any.
