@@ -1,5 +1,11 @@
 # @jetronticket/api
 
+## 0.7.0
+
+### Minor Changes
+
+- 98e6792: Expose face value and its formatted display string for tickets, add-ons and event starting prices. Existing listing prices still include buyer fees.
+
 ## 0.6.0
 
 ### Minor Changes
